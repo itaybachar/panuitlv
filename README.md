@@ -100,6 +100,7 @@ confirm is the production branch:
 
 | Setting | Value |
 | --- | --- |
+| Project name | `panui-tlv` — must equal `name` in `wrangler.toml`, or the build fails on the mismatch |
 | Production branch | `main` |
 | Build command | *(none — leave empty)* |
 | Build output directory | `public` *(from `wrangler.toml`)* |
@@ -108,6 +109,24 @@ confirm is the production branch:
 Every push to `main` then deploys to production on its own; every push to any
 other branch gets its own preview URL. No GitHub Action, no deploy key, no
 secret to rotate — Cloudflare watches the repo itself.
+
+> **Start from the Pages flow, not the generic "import a repository".**
+> The dashboard now funnels repo imports into Workers Builds, which attaches
+> a deploy command of `npx wrangler deploy`. That is the Workers command, and
+> because `wrangler.toml` declares `pages_build_output_dir`, wrangler
+> correctly identifies this as a Pages project and refuses:
+>
+> ```
+> ✘ [ERROR] It looks like you've run a Workers-specific command in a Pages project.
+>   For Pages, please run `wrangler pages deploy` instead.
+> ```
+>
+> Nothing in the repo is wrong when that happens — the two halves simply
+> disagree about which product this is. Go to
+> `dash.cloudflare.com/<account-id>/pages/new/provider/github` instead. You
+> are in the right flow when the steps read *Select repository → Set up
+> builds and deployments → Deploy site* and there is **no deploy command
+> field at all**: Pages does not run one.
 
 **From your machine**, when you want to ship without committing:
 
