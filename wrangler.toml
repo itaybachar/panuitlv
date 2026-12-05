@@ -17,3 +17,15 @@ pages_build_output_dir = "public"
 # Needed by functions/. AbortSignal.timeout, used in status.js and suggest.js,
 # requires a 2023-or-later date.
 compatibility_date = "2024-09-23"
+
+# Nominatim's usage policy asks that an application identify itself and give a
+# way to reach whoever runs it; geocode.js puts this in the User-Agent. A URL
+# satisfies the policy as well as an email does, and unlike an email it can sit
+# in a public repo without being harvested or tying the service to one person.
+#
+# It is not a secret, so it belongs here and not in the dashboard: the value
+# stays next to the code that sends it, and recreating the project cannot
+# quietly lose it. The dashboard will refuse to manage plain variables while
+# this file exists, which is the arrangement working as intended.
+[vars]
+GEOCODER_CONTACT = "https://panui-tlv.pages.dev"

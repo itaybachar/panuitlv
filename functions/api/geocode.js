@@ -37,7 +37,8 @@ export async function onRequestGet({ request, env }) {
     const res = await fetch(upstream, {
       headers: {
         // Identifies this application, as Nominatim's usage policy requires.
-        // Set GEOCODER_CONTACT in the Pages project to add a contact address.
+        // GEOCODER_CONTACT is set in wrangler.toml; the fallback is for a host
+        // that runs functions/ without it rather than a situation to fix here.
         'user-agent': `panui-tlv/1.0 (${env.GEOCODER_CONTACT || 'static site; no contact configured'})`,
         'accept-language': 'he',
       },

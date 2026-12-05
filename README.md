@@ -134,11 +134,23 @@ secret to rotate — Cloudflare watches the repo itself.
 npx wrangler pages deploy public
 ```
 
-Then set one optional environment variable in the Pages project:
+There is no environment variable left to set by hand. Nominatim's usage policy
+asks every client to identify itself, so the geocode function puts
+`GEOCODER_CONTACT` into its `User-Agent`, and `wrangler.toml` already carries
+the value:
 
-| Variable | Why |
-| --- | --- |
-| `GEOCODER_CONTACT` | An email or URL. Nominatim's usage policy asks every client to identify itself; this goes into the `User-Agent` the geocode function sends. |
+```toml
+[vars]
+GEOCODER_CONTACT = "https://panui-tlv.pages.dev"
+```
+
+Change it to your own deployment if you fork this. The policy accepts a URL or
+an email; prefer a URL, which identifies the service just as well and does not
+put a personal address in a public repo for crawlers to collect. It is not a
+secret, which is why it lives here instead of the dashboard — and note that
+Cloudflare will refuse to manage plain variables from the dashboard for as long
+as this file exists. Leaving it unset is survivable, not ideal: the function
+says `no contact configured` in the `User-Agent` rather than failing.
 
 ## What this costs
 
