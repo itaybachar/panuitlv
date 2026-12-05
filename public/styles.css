@@ -49,7 +49,12 @@
   --pin-ring: #ffffff;
   --dot: #8b96a3;
   --dest: #d64a16;
-  --focus: #c2410c;
+  /* The focus ring was the old palette's orange, which read as an error next
+     to blue chrome. The deep blue is already in the palette as the link and
+     hover colour. It stays visible on the filled accent button because the
+     ring is drawn at outline-offset, i.e. on the white card behind it, not
+     on the button itself. */
+  --focus: #005c99;
   --map-bg: #e3eaf0;
 
   --radius: 12px;

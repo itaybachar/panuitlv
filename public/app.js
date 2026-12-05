@@ -1375,11 +1375,30 @@ function moveSuggestion(delta) {
   renderSuggestions();
 }
 
+/* A phone keyboard stays up for as long as the field has focus, so after a
+ * search it sits over the results the search just produced and the user has
+ * to dismiss it by hand. Blur to put it away.
+ *
+ * Only where the primary pointer is coarse. On a desktop the field keeps
+ * focus deliberately: nothing is covering anything, and leaving the cursor
+ * where it is means a query can be refined without reaching for the mouse.
+ * Blurring everywhere would take that away to fix a problem that only
+ * exists on touch. A laptop with a touchscreen still reports `fine`, since
+ * the query asks about the primary pointer.
+ */
+const coarsePointer = window.matchMedia?.('(pointer: coarse)');
+
+function dismissKeyboard() {
+  if (!coarsePointer?.matches) return;
+  if (document.activeElement === el.q) el.q.blur();
+}
+
 function pickSuggestion(index) {
   const choice = state.suggestions[index];
   if (!choice) return false;
   el.q.value = choice.name;
   closeSuggestions();
+  dismissKeyboard();
   state.lastSearch = choice.name;
   // Coordinates already in hand — no geocoding round trip needed.
   setDestination(choice.lat, choice.lng, choice.name);
@@ -1573,6 +1592,7 @@ async function runSearch(query) {
 
 el.form.addEventListener('submit', (event) => {
   event.preventDefault();
+  dismissKeyboard();
 
   // A suggestion the user actually highlighted wins. Otherwise search what
   // they typed: silently substituting the top suggestion meant a fully typed
@@ -1584,6 +1604,7 @@ el.form.addEventListener('submit', (event) => {
 });
 
 function locate() {
+  dismissKeyboard();   // same reason as a search: the results land behind it
   state.lastSearch = 'geolocate';
   if (!navigator.geolocation) {
     setState('error', 'הדפדפן הזה לא מאפשר שיתוף מיקום. אפשר להזין כתובת במקום.');
