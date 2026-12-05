@@ -134,23 +134,19 @@ secret to rotate — Cloudflare watches the repo itself.
 npx wrangler pages deploy public
 ```
 
-There is no environment variable left to set by hand. Nominatim's usage policy
-asks every client to identify itself, so the geocode function puts
-`GEOCODER_CONTACT` into its `User-Agent`, and `wrangler.toml` already carries
-the value:
+There is nothing to configure. Nominatim's usage policy asks every client to
+identify itself, and `functions/api/geocode.js` does that with a `CONTACT`
+constant it puts in the `User-Agent`. Change it to your own address if you
+fork this. The policy accepts a URL or an email; prefer a URL, which
+identifies the service just as well without putting a personal address in a
+public repo for crawlers to collect.
 
-```toml
-[vars]
-GEOCODER_CONTACT = "https://panui-tlv.pages.dev"
-```
-
-Change it to your own deployment if you fork this. The policy accepts a URL or
-an email; prefer a URL, which identifies the service just as well and does not
-put a personal address in a public repo for crawlers to collect. It is not a
-secret, which is why it lives here instead of the dashboard — and note that
-Cloudflare will refuse to manage plain variables from the dashboard for as long
-as this file exists. Leaving it unset is survivable, not ideal: the function
-says `no contact configured` in the `User-Agent` rather than failing.
+> **Do not move it into a `[vars]` block in `wrangler.toml`.** Pages applies
+> those as build variables *and* as Function bindings, so the deploy fails
+> with `Binding name 'GEOCODER_CONTACT' already in use` — and it fails late,
+> after `Success: Assets published!`, which leaves the static files updated
+> and the functions still on the previous version. A dashboard secret of that
+> name still overrides the constant, if a fork wants one.
 
 ## What this costs
 

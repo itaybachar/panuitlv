@@ -18,6 +18,19 @@ const VIEWBOX = '34.70,32.17,34.88,32.00'; // west,north,east,south
 const CACHE_SECONDS = 60 * 60 * 24;
 const MAX_QUERY = 120;
 
+/* Who to blame for this traffic, as Nominatim's usage policy requires. A URL
+ * rather than an email: the policy takes either, and an address in a public
+ * repo is harvested and ties a service meant to be handed on to one inbox.
+ *
+ * A constant and not configuration. It was briefly [vars] in wrangler.toml,
+ * which does not work: Pages applies those as build variables AND as Function
+ * bindings, so publishing fails with "Binding name 'GEOCODER_CONTACT' already
+ * in use" — the file colliding with itself. Nothing is gained by fighting
+ * that, because this value is a property of the deployment, not of an
+ * environment. env still wins if a fork sets a dashboard secret.
+ */
+const CONTACT = 'https://panui-tlv.pages.dev';
+
 export async function onRequestGet({ request, env }) {
   const query = (new URL(request.url).searchParams.get('q') || '').trim().slice(0, MAX_QUERY);
   if (query.length < 2) {
@@ -37,9 +50,7 @@ export async function onRequestGet({ request, env }) {
     const res = await fetch(upstream, {
       headers: {
         // Identifies this application, as Nominatim's usage policy requires.
-        // GEOCODER_CONTACT is set in wrangler.toml; the fallback is for a host
-        // that runs functions/ without it rather than a situation to fix here.
-        'user-agent': `panui-tlv/1.0 (${env.GEOCODER_CONTACT || 'static site; no contact configured'})`,
+        'user-agent': `panui-tlv/1.0 (${env.GEOCODER_CONTACT || CONTACT})`,
         'accept-language': 'he',
       },
       cf: { cacheTtl: CACHE_SECONDS, cacheEverything: true },
