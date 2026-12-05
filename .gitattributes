@@ -1,0 +1,16 @@
+# Keep line endings identical for everyone.
+#
+# Without this, Git on Windows commits CRLF and a contributor on macOS or
+# Linux sees every line of every file as changed. This project is meant to be
+# handed to other people — the municipality included — so the repository
+# stores and checks out LF everywhere.
+* text=auto eol=lf
+
+# Hebrew content files are UTF-8; mark them so diffs stay readable.
+*.html  text eol=lf
+*.css   text eol=lf
+*.js    text eol=lf
+*.mjs   text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf
+*.py    text eol=lf

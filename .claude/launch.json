@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["scripts/devserve.py"],
+      "port": 8787
+    }
+  ]
+}

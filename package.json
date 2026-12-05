@@ -1,0 +1,19 @@
+{
+  "name": "panui-tlv",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Panui TLV (פנוי) — find the nearest Achuzot HaHof parking lot to a destination in Tel Aviv-Yafo, with the resident price and live occupancy.",
+  "type": "module",
+  "scripts": {
+    "build:data": "node scripts/build-data.mjs",
+    "dev": "wrangler pages dev public",
+    "deploy": "wrangler pages deploy public"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "wrangler": "^3"
+  },
+  "license": "MIT"
+}
