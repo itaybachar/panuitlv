@@ -1,0 +1,19 @@
+# Cloudflare Pages configuration.
+#
+# Keeping this in the repo rather than only in the dashboard means the build
+# settings are reviewable, survive someone recreating the project, and cannot
+# drift silently. The dashboard's "Build command" stays EMPTY: there is no
+# build. public/ is shipped as it stands and functions/ is picked up
+# automatically, which is the whole reason this project has no toolchain.
+#
+# data/lots.json is committed deliberately. Regenerating it at build time
+# would make every deploy depend on ahuzot.co.il being up and on the parsers
+# still matching their HTML — a bad trade for a file that changes a few times
+# a year. Run `npm run build:data` by hand and commit the result.
+
+name = "panui-tlv"
+pages_build_output_dir = "public"
+
+# Needed by functions/. AbortSignal.timeout, used in status.js and suggest.js,
+# requires a 2023-or-later date.
+compatibility_date = "2024-09-23"

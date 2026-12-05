@@ -141,6 +141,24 @@ class Handler(SimpleHTTPRequestHandler):
                 for r in rows
             ]})
 
+        # Stands in for functions/api/suggest.js. No caching here on purpose:
+        # the edge cache is the whole point of that function in production,
+        # and pretending to have one locally would hide how often we actually
+        # reach Photon.
+        if parsed.path == "/api/suggest":
+            q = " ".join((query.get("q", [""])[0]).split())[:120]
+            if len(q) < 2:
+                return self.send_json({"features": []}, 400)
+            url = "https://photon.komoot.io/api/?" + urllib.parse.urlencode({
+                "q": q, "lang": "default", "limit": "12",
+                "bbox": "34.70,32.00,34.88,32.17", "lat": "32.0775", "lon": "34.7820",
+            })
+            try:
+                return self.send_json(json.loads(get(url)))
+            except Exception as err:
+                print("suggest failed:", err, file=sys.stderr)
+                return self.send_json({"features": []}, 502)
+
         return super().do_GET()
 
 

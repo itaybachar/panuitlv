@@ -90,17 +90,26 @@ python -m http.server 8787 --directory public
 
 ## Deploy to Cloudflare Pages
 
-Free tier is enough: the site is static files plus two small functions.
+Free tier is enough, and the numbers are in *What this costs* below rather
+than asserted. The site is static files plus three small functions, and there
+is no build step to go wrong.
 
-**From Git** — connect the repo in the Cloudflare dashboard and set:
+**From Git (recommended)** — connect the repo in the Cloudflare dashboard.
+`wrangler.toml` already declares the output directory, so the only thing to
+confirm is the production branch:
 
 | Setting | Value |
 | --- | --- |
-| Build command | *(none)* |
-| Build output directory | `public` |
+| Production branch | `main` |
+| Build command | *(none — leave empty)* |
+| Build output directory | `public` *(from `wrangler.toml`)* |
 | Functions directory | `functions` *(detected automatically)* |
 
-**From your machine:**
+Every push to `main` then deploys to production on its own; every push to any
+other branch gets its own preview URL. No GitHub Action, no deploy key, no
+secret to rotate — Cloudflare watches the repo itself.
+
+**From your machine**, when you want to ship without committing:
 
 ```powershell
 npx wrangler pages deploy public
@@ -111,6 +120,61 @@ Then set one optional environment variable in the Pages project:
 | Variable | Why |
 | --- | --- |
 | `GEOCODER_CONTACT` | An email or URL. Nominatim's usage policy asks every client to identify itself; this goes into the `User-Agent` the geocode function sends. |
+
+## What this costs
+
+Nothing, with a wide margin — but the margin is worth knowing, because the
+thing that would end it is a design change, not traffic.
+
+Static files on Pages are unlimited and free. Only the three functions draw
+on a budget, and only when someone is actually using the page:
+
+| What the visitor does | Function calls |
+| --- | --- |
+| Loads the page | **0** — HTML, CSS, JS and `lots.json` are static assets |
+| Types a destination | ~3–5 `/api/suggest`, debounced at 180 ms |
+| Picks a suggestion | **0** — the coordinates came with the suggestion |
+| Types an address and hits search | 1 `/api/geocode` |
+| Keeps the tab open | 1 `/api/status` per minute, plus retries for lots that did not answer |
+
+A three-minute visit is roughly ten calls. The Workers free plan allows
+**100,000 a day**, so the ceiling is on the order of **10,000 visits a day**
+— far more than a city parking page needs, and Cloudflare simply stops
+rather than billing you.
+
+Two other free-plan limits are already designed around, and are the ones to
+watch if you change things:
+
+- **50 subrequests per invocation.** `status.js` caps at 20 lot ids for this
+  reason. Raising `MAX_IDS` past 50 breaks it outright.
+- **500 builds a month.** Every push to `main` is a build, so this only
+  matters at more than ~16 pushes a day.
+
+The edge caches are not really about our bill. `/api/suggest` holds answers
+for a week and `/api/status` holds each lot's page for 30 seconds, which is
+what keeps our traffic to **Photon** and **ahuzot.co.il** modest — two free
+services that owe us nothing. That is the budget most worth protecting.
+
+### And if the limit is hit anyway
+
+Cloudflare stops running the functions and answers them with its own error
+page. It keeps serving the static files, which are free and unbudgeted — so
+the page still loads, still lists and prices all 88 lots, and still maps
+them. Each function then degrades on its own terms, and each is tested:
+
+| Function | What happens |
+| --- | --- |
+| `/api/suggest` | The client sees a non-JSON reply, concludes there is no working function, and calls Photon straight from the browser for the rest of the session — exactly what it did before this proxy existed. |
+| `/api/geocode` | Same idea: the client falls through to calling Nominatim directly. |
+| `/api/status` | Occupancy switches itself off and the chips disappear. There is no fallback and there cannot be one — `ahuzot.co.il` sends no CORS headers, which is the only reason this function exists. |
+
+The distinction the client draws is worth knowing if you touch it: a **502
+carrying JSON** is our own function reporting that *Photon* failed, so it
+falls back for that one query and keeps using the proxy afterwards. Only a
+reply that is not ours at all — a 404, or Cloudflare's HTML — makes it give
+up on the proxy for the session. Treating those the same would mean one
+upstream blip cost the edge cache for the whole visit, sending every later
+keystroke to the very service the cache exists to spare.
 
 ## Refresh the data
 
@@ -244,21 +308,24 @@ public/
   index.html        markup; Leaflet from CDN, pinned + SRI
   styles.css        theme tokens at the top, no framework
   app.js            the whole app: ranking, pricing, map, status, suggestions
-  theme-boot.js     sets the theme before first paint, so it never flashes
   data/lots.json    88 lots, generated — do not hand-edit
   _headers          CSP and cache policy
 functions/api/
   status.js         live occupancy for up to 20 lots, edge-cached 30s
+  suggest.js        Photon proxy for the type-ahead, edge-cached 7d
   geocode.js        Nominatim proxy, bounded to Tel Aviv, edge-cached 24h
 scripts/
   lib-parse.mjs     the parsers, shared and documented
   build-data.mjs    regenerates lots.json
+  devserve.py       stands in for the three functions, locally
+wrangler.toml       Pages output dir and compatibility date
 ```
 
-**Both functions are optional.** If you deploy `public/` to any static host with
-no functions at all, suggestions and search still work (both reach Photon
-directly) and only the occupancy chips disappear. Everything else works. This
-is tested, not hoped for.
+**All three functions are optional.** If you deploy `public/` to any static
+host with no functions at all, suggestions and search still work — the client
+tries `/api/suggest`, takes a 404 as "this host has no functions", and goes to
+Photon directly from then on — and only the occupancy chips disappear.
+Everything else works. This is tested, not hoped for.
 
 **Colour is only tokens.** `styles.css` opens with one `:root` block of custom
 properties — the Tel Aviv-Yafo municipal palette — and no component below it
@@ -369,10 +436,18 @@ request starts, keeps the previous results on screen while refetching, and says
 so when nothing matches. There is also a `preconnect` for the TLS handshake.
 Self-hosting Photon removes the problem entirely.
 
-*Fair use.* Typed destinations go to a volunteer-run public instance. The
-180 ms debounce is a courtesy as much as a performance choice; anyone deploying
-this at city scale should self-host or swap in the municipal address service. The app links back to the official page
-for every lot and states, in the footer, that the binding tariff is the one
+*Fair use.* Typed destinations go to a volunteer-run public instance, so the
+app is deliberately frugal with it. Three things stack up: the 180 ms
+debounce, a two-character minimum, and `/api/suggest`, which answers from
+Cloudflare's edge for a week. Autocomplete prefixes repeat enormously —
+everyone typing *רוטשילד* sends ר, רו, רוט, רוטש, and so does the next person
+— so the proxy absorbs most of that traffic in the same city as the user and
+never troubles Photon. The 1.9–2.8 s cold latency above is also the *first*
+person to type a given prefix; everyone after them gets the edge.
+
+Anyone deploying this at city scale should still self-host Photon or swap in
+the municipal address service. The app links back to the official page for
+every lot and states, in the footer, that the binding tariff is the one
 signposted at the lot — matching Achuzot HaHof's own disclaimer.
 
 ## Known limits

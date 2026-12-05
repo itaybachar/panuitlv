@@ -5,11 +5,16 @@
  * pull live occupancy for the handful of lots on screen.
  *
  * Three network dependencies, all optional:
- *   api/status    Cloudflare Pages Function, live occupancy (../functions)
+ *   api/status    Cloudflare Pages Function, live occupancy (../functions).
+ *                 No fallback is possible: ahuzot.co.il sends no CORS headers,
+ *                 so a browser cannot read it. The chips simply go away.
+ *   api/suggest   Cloudflare Pages Function, cached Photon proxy — falls back
+ *                 to calling Photon straight from the browser
  *   api/geocode   Cloudflare Pages Function, Nominatim proxy — falls back to
  *                 calling Nominatim straight from the browser
- *   Photon        type-ahead suggestions, called directly (CORS-open, no key)
- * Without any of them the app still loads, lists and prices all 88 lots.
+ * Without any of them the app still loads, lists and prices all 88 lots, and
+ * both geocoders stay reachable: the functions are a cache and a courtesy to
+ * the services behind them, never a single point of failure.
  */
 
 const TLV = { lat: 32.0775, lng: 34.7820 };
@@ -120,6 +125,7 @@ const state = {
   suggestTimer: null,
   suggestAbort: null,
   suggestSeq: 0,       // bumped whenever a late reply must be ignored
+  suggestProxy: true,  // cleared for good if /api/suggest isn't deployed here
   lastSearch: null,    // retried by the loader's "try again" button
 };
 
@@ -1213,12 +1219,60 @@ function suggestionFrom(feature) {
   };
 }
 
-async function fetchSuggestions(query, signal) {
-  const url = `${PHOTON}?q=${encodeURIComponent(query)}&lang=default&limit=12` +
-    `&bbox=${TLV_BBOX}&lat=${TLV.lat}&lon=${TLV.lng}`;
-  const res = await fetch(url, { signal });
+const photonUrl = (query) =>
+  `${PHOTON}?q=${encodeURIComponent(query)}&lang=default&limit=12` +
+  `&bbox=${TLV_BBOX}&lat=${TLV.lat}&lon=${TLV.lng}`;
+
+/* Ask our cached proxy, returning null if it is not usable here.
+ *
+ * Two different failures hide behind "the proxy did not answer", and they
+ * deserve opposite reactions:
+ *
+ *   - The function ran and Photon failed. It answers JSON either way, so we
+ *     know it is alive. Fall back for THIS query, but keep using the proxy:
+ *     abandoning it over one upstream blip would cost us the edge cache for
+ *     the rest of the session and send every later keystroke to the service
+ *     we were trying to be gentle with.
+ *   - There is no working function in front of us: a 404 on a static host, or
+ *     Cloudflare's own HTML error page once the free plan's daily budget is
+ *     spent. Nothing here will start working later in this session, so stop
+ *     asking and go direct from now on.
+ *
+ * Content type is what separates them. Our function always replies JSON;
+ * Cloudflare's limit and error pages are HTML.
+ */
+async function askSuggestProxy(query, signal) {
+  let res;
+  try {
+    res = await fetch(`api/suggest?q=${encodeURIComponent(query)}`, { signal });
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    state.suggestProxy = false;   // no function, or no network to reach it
+    return null;
+  }
+
+  if (!(res.headers.get('content-type') || '').includes('application/json')) {
+    state.suggestProxy = false;
+    return null;
+  }
+  if (!res.ok) return null;       // ours, and it told us upstream failed
+
+  return res.json().catch(() => null);
+}
+
+async function fetchSuggestionsRaw(query, signal) {
+  if (state.suggestProxy) {
+    const body = await askSuggestProxy(query, signal);
+    if (body) return body;
+  }
+
+  const res = await fetch(photonUrl(query), { signal });
   if (!res.ok) throw new Error(String(res.status));
-  const body = await res.json();
+  return res.json();
+}
+
+async function fetchSuggestions(query, signal) {
+  const body = await fetchSuggestionsRaw(query, signal);
 
   const anchor = state.destination || TLV;
   const seen = new Set();
