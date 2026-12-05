@@ -260,11 +260,11 @@ no functions at all, suggestions and search still work (both reach Photon
 directly) and only the occupancy chips disappear. Everything else works. This
 is tested, not hoped for.
 
-**Themes are only tokens.** `styles.css` opens with one block of custom
-properties per theme and no component below it names a colour, so adding a
-fourth theme is one block. `theme-boot.js` resolves the stored preference
-before the stylesheet paints; `data-theme-pref` holds what the user chose
-(including `auto`) and `data-theme` what it currently resolves to.
+**Colour is only tokens.** `styles.css` opens with one `:root` block of custom
+properties — the Tel Aviv-Yafo municipal palette — and no component below it
+names a colour, so re-skinning the app is that one block. There is deliberately
+no theme switcher: the app wears the city's colours, which is also what makes
+it droppable into a municipal product.
 
 **Why a function for occupancy.** `ahuzot.co.il` sends no CORS headers, so a
 browser cannot read it. `status.js` fetches only the lots currently on screen

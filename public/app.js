@@ -71,9 +71,6 @@ const SUGGEST_DEBOUNCE_MS = 180;
 const SUGGEST_MIN_CHARS = 2;
 const SUGGEST_COUNT = 6;
 
-const THEMES = ['auto', 'light', 'dark', 'tlv'];
-const THEME_LABEL = { auto: 'אוטומטי', light: 'בהיר', dark: 'כהה', tlv: 'תל-אביב' };
-
 const el = {
   form: document.getElementById('search-form'),
   q: document.getElementById('q'),
@@ -90,9 +87,9 @@ const el = {
   loaderText: document.getElementById('loader-text'),
   loaderSub: document.getElementById('loader-sub'),
   loaderRetry: document.getElementById('loader-retry'),
-  themeBtn: document.getElementById('theme-btn'),
-  themeMenu: document.getElementById('theme-menu'),
-  themeLabel: document.getElementById('theme-label'),
+  facts: document.getElementById('facts'),
+  factTotal: document.getElementById('fact-total'),
+  factPerk: document.getElementById('fact-perk'),
 };
 
 const state = {
@@ -332,62 +329,6 @@ const STATUS_LABEL = {
   closed: 'סגור',
   unknown: '',
 };
-
-/* ------------------------------------------------------------------- themes */
-
-function applyTheme(pref) {
-  const dark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  const resolved = pref === 'auto' ? (dark ? 'dark' : 'light') : pref;
-
-  document.documentElement.dataset.themePref = pref;
-  document.documentElement.dataset.theme = resolved;
-  el.themeLabel.textContent = THEME_LABEL[pref];
-
-  for (const button of el.themeMenu.querySelectorAll('[data-theme]')) {
-    button.setAttribute('aria-checked', String(button.dataset.theme === pref));
-  }
-
-  // Keep the browser's own UI (address bar on mobile) in step with the header.
-  const topbar = getComputedStyle(document.documentElement).getPropertyValue('--topbar').trim();
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', topbar);
-
-  try { localStorage.setItem('theme', pref); } catch { /* storage disabled */ }
-}
-
-function closeThemeMenu() {
-  el.themeMenu.hidden = true;
-  el.themeBtn.setAttribute('aria-expanded', 'false');
-}
-
-el.themeBtn.addEventListener('click', () => {
-  const open = el.themeMenu.hidden;
-  el.themeMenu.hidden = !open;
-  el.themeBtn.setAttribute('aria-expanded', String(open));
-});
-
-el.themeMenu.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-theme]');
-  if (!button) return;
-  applyTheme(button.dataset.theme);
-  closeThemeMenu();
-  el.themeBtn.focus();
-});
-
-document.addEventListener('click', (event) => {
-  if (!el.themeMenu.hidden && !within(event.target, '.themes')) closeThemeMenu();
-});
-
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && !el.themeMenu.hidden) {
-    closeThemeMenu();
-    el.themeBtn.focus();
-  }
-});
-
-// "auto" has to keep following the OS after load, not just at boot.
-window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
-  if (document.documentElement.dataset.themePref === 'auto') applyTheme('auto');
-});
 
 /* ------------------------------------------------------- loading / feedback
  *
@@ -761,9 +702,22 @@ function noteMiss(id, reason) {
   });
 }
 
-/** Lots we are still waiting on an answer for — the ones worth re-asking. */
+/* Lots we are still waiting on an answer for — the ones worth re-asking.
+ *
+ * Defined as "shown, and we have no answer", NOT as "has a miss recorded".
+ * That distinction is the whole bug: a miss is only recorded when a response
+ * actually arrives saying the lot came back empty. A lot can end up with no
+ * answer and no miss — the commonest way is a request superseded mid-flight,
+ * which discards the entire batch including lots the server had already read.
+ * Such a lot was invisible to this function, so the retry ticker never asked
+ * for it again and its chip span until the next full poll, or until the user
+ * clicked the card and the ad-hoc fetch rescued it. Asking "who has no answer"
+ * instead of "who failed" is self-healing: it cannot be wrong about a case we
+ * failed to think of.
+ */
 function pendingMisses() {
-  return state.shown.filter((lot) => state.statusMiss.has(lot.id) && !writtenOff(lot.id));
+  return state.shown.filter((lot) =>
+    !state.status.has(lot.id) && !state.statusAdHoc.has(lot.id) && !writtenOff(lot.id));
 }
 
 function cardHtml(lot, rank) {
@@ -847,8 +801,8 @@ function render() {
   if (!state.destination) {
     el.results.innerHTML = `
       <li class="empty">
-        הזינו יעד למעלה, או לחצו על “השתמשו במיקום שלי”, ונציג את ${state.lots.length} החניונים
-        של אחוזות החוף לפי מרחק הליכה מהיעד — כולל המחיר לתושב והתפוסה העכשווית.
+        הזינו יעד למעלה, או לחצו על “השתמשו במיקום שלי”.
+        נדרג את חניוני אחוזות החוף לפי מרחק הליכה — כולל המחיר לתושב והתפוסה עכשיו.
       </li>`;
   } else if (!candidates.length) {
     el.results.innerHTML = '<li class="empty">לא נמצאו חניונים מתאימים. נסו לבטל את סינון הנחת התושב.</li>';
@@ -1042,6 +996,15 @@ async function loadStatus(lots, { force = false } = {}) {
  */
 function retryPendingMisses() {
   if (document.visibilityState !== 'visible') return;
+
+  // Never interrupt a request already on its way. loadStatus supersedes an
+  // in-flight request whenever the id set differs — right for a new search,
+  // disastrous here: our pending set is by definition a subset of the poll's,
+  // so the tick would abort a batch that was about to answer these very lots,
+  // throwing away every other lot's answer with it. Whatever is in flight
+  // already covers us; wait for it.
+  if (state.statusInFlight) return;
+
   const pending = pendingMisses();
   if (!pending.length) return;
   // Only the lots still owed an answer, not the whole list: the rest are
@@ -1416,13 +1379,40 @@ el.q.addEventListener('keydown', (event) => {
   }
 });
 
+/* Acting on pointerdown closes the list before the matching pointerup, so the
+ * click that follows is delivered to whatever is now under the cursor. The
+ * suggestion list overlays the rest of the search card, and "use my location"
+ * sits directly beneath it — so picking a suggestion there immediately fired
+ * the geolocation button and threw away the destination just chosen.
+ *
+ * Nothing legitimate wants that click: it belongs to a list item that no
+ * longer exists. Swallow exactly one, in the capture phase, before it can
+ * reach any handler. The timeout matters because a pointerdown does not
+ * always produce a click (pointercancel on a scroll, a pen lifted away) and a
+ * trap left armed would eat an unrelated click later.
+ */
+function swallowOrphanedClick() {
+  const kill = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    clearTimeout(disarm);
+  };
+  const disarm = setTimeout(() => {
+    document.removeEventListener('click', kill, true);
+  }, 400);
+  document.addEventListener('click', kill, { capture: true, once: true });
+}
+
 /* pointerdown, not click: the input's blur would otherwise close the list
  * before the click landed. Using pointer events rather than mousedown covers
  * mouse, touch and pen with one path. */
 el.suggest.addEventListener('pointerdown', (event) => {
-  const item = event.target.closest('[data-index]');
+  const item = within(event.target, '[data-index]')
+    ? event.target.closest('[data-index]')
+    : null;
   if (!item) return;
   event.preventDefault();   // keep focus in the input, so nothing blurs
+  swallowOrphanedClick();
   pickSuggestion(Number(item.dataset.index));
 });
 
@@ -1626,8 +1616,13 @@ async function boot() {
     return;
   }
 
-  const perks = state.lots.filter(hasResidentPerk).length;
-  setState('ok', `<b>${state.lots.length}</b> חניונים של אחוזות החוף, מהם <b>${perks}</b> עם הנחת תושב. הזינו יעד כדי לדרג אותם לפי מרחק.`);
+  // The figures go in the chips, where they cannot be clipped; the line below
+  // is left to say only what to do next.
+  el.factTotal.textContent = fmt.format(state.lots.length);
+  el.factPerk.textContent = fmt.format(state.lots.filter(hasResidentPerk).length);
+  el.facts.hidden = false;
+
+  setState('ok', 'הזינו יעד כדי לדרג את החניונים לפי מרחק הליכה.');
   render();
   watchRateSwitch();
 
@@ -1638,5 +1633,4 @@ async function boot() {
   }
 }
 
-applyTheme(document.documentElement.dataset.themePref || 'auto');
 boot();

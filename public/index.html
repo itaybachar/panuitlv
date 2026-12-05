@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Panui TLV — חניון פנוי ליד היעד שלך</title>
 <meta name="description" content="הזינו יעד בתל-אביב–יפו וקבלו את חניוני אחוזות החוף הקרובים אליו, עם המחיר לתושב, התפוסה העכשווית וניווט בלחיצה.">
-<meta name="theme-color" content="#11161c">
+<meta name="theme-color" content="#0072bc">
 <meta property="og:title" content="Panui TLV — חניון פנוי ליד היעד שלך">
 <meta property="og:description" content="חניון קרוב ליעד, מחיר לתושב תל-אביב–יפו ותפוסה עכשווית.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23e0531f'/><text x='16' y='23' font-size='20' font-family='Arial' font-weight='bold' fill='%23fff' text-anchor='middle'>P</text></svg>">
-<!-- Must run before the stylesheet paints, or the page flashes the wrong theme. -->
-<script src="theme-boot.js"></script>
+<!-- The mark: a map pin whose counter is a parking bay (⊓) rather than the
+     usual dot. Says "here" and "parking" in one closed path; the bay is a
+     real hole via fill-rule, so it shows whatever is behind it. -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230072bc'/><path fill='%23fff' fill-rule='evenodd' d='M16 28.2c5.6-7.1 8.4-11.1 8.4-14.2a8.4 8.4 0 1 0-16.8 0c0 3.1 2.8 7.1 8.4 14.2ZM12.2 18.7V9.3h7.6v9.4h-1.9v-7.5h-3.8v7.5Z'/></svg>">
 <!-- The suggestion geocoder is the one request a user waits on keystroke-by-
      keystroke; getting the TLS handshake out of the way first is free. -->
 <link rel="preconnect" href="https://photon.komoot.io" crossorigin="">
@@ -104,38 +105,16 @@
 <header class="topbar">
   <div class="topbar__inner">
     <h1 class="brand">
-      <span class="brand__mark" aria-hidden="true">P</span>
+      <span class="brand__mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" focusable="false">
+          <path fill-rule="evenodd" d="M16 28.2c5.6-7.1 8.4-11.1 8.4-14.2a8.4 8.4 0 1 0-16.8 0c0 3.1 2.8 7.1 8.4 14.2ZM12.2 18.7V9.3h7.6v9.4h-1.9v-7.5h-3.8v7.5Z"/>
+        </svg>
+      </span>
       <span>
         <span class="brand__name">Panui TLV</span>
-        <small>חניון פנוי ליד היעד · תל-אביב–יפו</small>
+        <small>חניוני אחוזות החוף · תל-אביב–יפו</small>
       </span>
     </h1>
-
-    <div class="themes">
-      <button class="themes__btn" id="theme-btn" type="button"
-              aria-haspopup="true" aria-expanded="false" aria-controls="theme-menu">
-        <span class="themes__swatch" aria-hidden="true"></span>
-        <span id="theme-label">ערכת נושא</span>
-      </button>
-      <div class="themes__menu" id="theme-menu" role="menu" hidden>
-        <button type="button" role="menuitemradio" aria-checked="false" data-theme="auto">
-          <span class="themes__dot themes__dot--auto" aria-hidden="true"></span>
-          <span>אוטומטי <small>לפי הגדרת המערכת</small></span>
-        </button>
-        <button type="button" role="menuitemradio" aria-checked="false" data-theme="light">
-          <span class="themes__dot themes__dot--light" aria-hidden="true"></span>
-          <span>בהיר</span>
-        </button>
-        <button type="button" role="menuitemradio" aria-checked="false" data-theme="dark">
-          <span class="themes__dot themes__dot--dark" aria-hidden="true"></span>
-          <span>כהה</span>
-        </button>
-        <button type="button" role="menuitemradio" aria-checked="false" data-theme="tlv">
-          <span class="themes__dot themes__dot--tlv" aria-hidden="true"></span>
-          <span>תל-אביב <small>כחול עיריית תל-אביב–יפו</small></span>
-        </button>
-      </div>
-    </div>
   </div>
 </header>
 
@@ -156,6 +135,14 @@
       <p class="search__help" id="search-help">
         לדוגמה: רוטשילד 22, שוק הכרמל, היכל התרבות
       </p>
+
+      <!-- What this page covers, as figures rather than a sentence. A sentence
+           here wrapped badly and got clipped on narrow screens, which buried
+           both numbers; chips wrap one per line instead of truncating. -->
+      <ul class="facts" id="facts" hidden>
+        <li class="fact"><b id="fact-total">—</b> חניונים</li>
+        <li class="fact"><b id="fact-perk">—</b> עם הנחת תושב</li>
+      </ul>
 
       <!-- The answer to "did my search work?" lives here, under the input and
            above the map, so it is visible on every screen size. -->

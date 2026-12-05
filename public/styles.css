@@ -1,121 +1,16 @@
-/* ------------------------------------------------------------------ themes
+﻿/* ------------------------------------------------------------------ tokens
  *
- * Every colour in this file comes from a token below, so a theme is just one
- * more block of token values — no component CSS knows which theme is active.
+ * Every colour in this file comes from a token below, so the palette lives in
+ * exactly one place and no component CSS carries a literal colour.
  *
- * <html data-theme="..."> is set by theme-boot.js before first paint:
- *   light  the default
- *   dark   same palette, inverted surfaces
- *   tlv    Tel Aviv–Yafo municipal blue (#0072bc, read off tel-aviv.gov.il)
- * "auto" is a *preference*, resolved to light or dark by theme-boot.js, so no
- * component ever has to be written twice.
+ * One palette: Tel Aviv–Yafo municipal blue. #0072bc and the #2e2e2e text
+ * grey are read off tel-aviv.gov.il rather than invented, so the page sits
+ * beside the city's own properties without a clash. The light/dark/TLV
+ * switcher that used to live in the header is gone — a resident looking for
+ * a parking space has no use for a theme menu, and one palette is one thing
+ * to keep correct.
  */
-:root,
-html[data-theme="light"] {
-  --ink: #11161c;
-  --ink-2: #3c4653;
-  --muted: #6b7684;
-  --muted-2: #98a2ad;
-
-  --bg: #f4f6f8;
-  --card: #ffffff;
-  --line: #e2e6eb;
-  --line-strong: #c9d1da;
-  --field: #ffffff;
-  --field-line: #cfd6dd;
-  --soft: #f7f9fb;
-  --chip-bg: #eef1f4;
-
-  --accent: #d64a16;
-  --accent-ink: #ffffff;
-  --accent-soft: #fdf0ea;
-  --accent-line: #e9b9a5;
-  --accent-hover: #bc3f11;
-  --link: #a3380f;
-
-  --ok: #15803d;
-  --ok-bg: #e8f5ec;
-  --warn: #a35a00;
-  --warn-bg: #fdf3e3;
-  --bad: #be2a2a;
-  --bad-bg: #fdeaea;
-  --plain: #5b6672;
-
-  --topbar: #11161c;
-  --topbar-ink: #ffffff;
-  --topbar-sub: #a9b3bf;
-  --topbar-hover: rgba(255, 255, 255, .12);
-
-  --pin: #11161c;
-  --pin-ring: #ffffff;
-  --dot: #8b96a3;
-  --dest: #1769d6;
-  --focus: #1769d6;
-  --map-bg: #dfe4e9;
-
-  --radius: 12px;
-  --radius-sm: 8px;
-  --shadow: 0 1px 2px rgba(17, 22, 28, .06), 0 6px 16px -10px rgba(17, 22, 28, .25);
-  --panel-w: 400px;
-
-  --font: "Segoe UI", Rubik, Heebo, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  color-scheme: light;
-}
-
-html[data-theme="dark"] {
-  --ink: #e8edf3;
-  --ink-2: #b8c2cd;
-  --muted: #8b97a5;
-  --muted-2: #6f7b89;
-
-  --bg: #0e1216;
-  --card: #161b22;
-  --line: #262d36;
-  --line-strong: #39424e;
-  --field: #1b222b;
-  --field-line: #333c47;
-  --soft: #1b222b;
-  --chip-bg: #232b35;
-
-  --accent: #f06a35;
-  --accent-ink: #1a0d05;
-  --accent-soft: #35200f;
-  --accent-line: #5d3a24;
-  --accent-hover: #ff7f4d;
-  --link: #f49b72;
-
-  --ok: #4ade80;
-  --ok-bg: #14301f;
-  --warn: #fbbf4a;
-  --warn-bg: #33260c;
-  --bad: #f87171;
-  --bad-bg: #351818;
-  --plain: #94a3b3;
-
-  --topbar: #080b0e;
-  --topbar-ink: #f0f4f8;
-  --topbar-sub: #8b97a5;
-  --topbar-hover: rgba(255, 255, 255, .1);
-
-  --pin: #3d4855;
-  --pin-ring: #161b22;
-  --dot: #5a6675;
-  --dest: #4d9bff;
-  --focus: #58a6ff;
-  --map-bg: #1b222b;
-
-  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 6px 18px -10px rgba(0, 0, 0, .8);
-  color-scheme: dark;
-}
-
-/* OpenStreetMap only ships light cartography. Inverting the tile pane is a
-   compromise, not real dark cartography — a municipal deployment would point
-   the tile layer at a proper dark basemap instead. */
-html[data-theme="dark"] .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.85);
-}
-
-html[data-theme="tlv"] {
+:root {
   --ink: #2e2e2e;
   --ink-2: #4a5157;
   --muted: #6e767d;
@@ -137,15 +32,33 @@ html[data-theme="tlv"] {
   --accent-hover: #005c99;
   --link: #005c99;
 
+  --ok: #15803d;
+  --ok-bg: #e8f5ec;
+  --warn: #a35a00;
+  --warn-bg: #fdf3e3;
+  --bad: #be2a2a;
+  --bad-bg: #fdeaea;
+  --plain: #5b6672;
+
   --topbar: #0072bc;
   --topbar-ink: #ffffff;
   --topbar-sub: #c6e2f4;
   --topbar-hover: rgba(255, 255, 255, .18);
 
   --pin: #10384f;
+  --pin-ring: #ffffff;
+  --dot: #8b96a3;
   --dest: #d64a16;
   --focus: #c2410c;
   --map-bg: #e3eaf0;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(17, 22, 28, .06), 0 6px 16px -10px rgba(17, 22, 28, .25);
+  --panel-w: 400px;
+
+  --font: "Segoe UI", Rubik, Heebo, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: light;
 }
 
 /* ------------------------------------------------------------------- reset */
@@ -237,99 +150,25 @@ a { color: var(--link); }
   letter-spacing: -.02em;
 }
 
+/* The mark is a map pin whose counter is a parking bay rather than the usual
+   dot — "here" and "parking" in one closed path. The bay is a real hole (the
+   path is a single shape with fill-rule evenodd), so it shows the bar through
+   it and needs no second colour: the mark works anywhere one colour works,
+   favicon included. White on the blue bar, since the accent *is* the bar. */
 .brand__mark {
   flex: none;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: var(--accent-ink);
-  font-weight: 700;
-  font-size: 1.05rem;
-  display: grid;
-  place-items: center;
+  display: block;
+  width: 34px;
+  height: 34px;
+  color: var(--card);
 }
 
-html[data-theme="tlv"] .brand__mark {
-  background: var(--card);
-  color: var(--accent);
+.brand__mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
 }
-
-/* ----------------------------------------------------------- theme switcher */
-.themes { position: relative; flex: none; }
-
-.themes__btn {
-  font: inherit;
-  font-size: .85rem;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: .4rem;
-  background: var(--topbar-hover);
-  color: var(--topbar-ink);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  padding: .35rem .75rem;
-  cursor: pointer;
-}
-
-.themes__btn:hover { border-color: var(--topbar-sub); }
-.themes__swatch {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45);
-  flex: none;
-}
-
-.themes__menu {
-  position: absolute;
-  top: calc(100% + .4rem);
-  inset-inline-end: 0;
-  z-index: 1200;
-  min-width: 232px;
-  background: var(--card);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: .3rem;
-  display: flex;
-  flex-direction: column;
-  gap: .1rem;
-}
-
-.themes__menu button {
-  font: inherit;
-  font-size: .9rem;
-  text-align: start;
-  background: none;
-  border: 0;
-  border-radius: var(--radius-sm);
-  padding: .45rem .55rem;
-  cursor: pointer;
-  color: inherit;
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-}
-
-.themes__menu button:hover { background: var(--soft); }
-.themes__menu button[aria-checked="true"] { background: var(--accent-soft); color: var(--link); font-weight: 600; }
-.themes__menu small { display: block; font-weight: 400; font-size: .76rem; color: var(--muted); }
-
-.themes__dot {
-  flex: none;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid var(--line-strong);
-}
-.themes__dot--auto { background: linear-gradient(135deg, #fff 0 50%, #11161c 50% 100%); }
-.themes__dot--light { background: #f4f6f8; }
-.themes__dot--dark { background: #11161c; }
-.themes__dot--tlv { background: #0072bc; }
 
 /* ------------------------------------------------------------------ layout */
 /* Mobile: search + state, then map, then results — in that reading order.
@@ -584,11 +423,44 @@ html[data-theme="tlv"] .brand__mark {
 /* --------------------------------------------------------- the state line
  * Sits inside the search card, directly under the input, so the answer to
  * "did my search work?" is never below the fold or below the map. */
-.state {
+/* What the page covers, as figures. These were one sentence that wrapped to
+   three lines on a phone and got clipped, taking both numbers with it. As
+   chips they wrap whole, and the numbers stay the thing you see first. */
+.facts {
   display: flex;
-  align-items: flex-start;
-  gap: .45rem;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin: 0;
+}
+
+.fact {
+  display: inline-flex;
+  align-items: baseline;
+  gap: .3rem;
+  font-size: .8rem;
+  color: var(--ink-2);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .2rem .6rem;
+  white-space: nowrap;
+}
+
+.fact b {
+  font-size: .95rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The dot hangs in the margin rather than sitting in the flow. This used to be
+ * a flex row, which turned every text node and every <b> of the message into
+ * its own flex item: on one line it looked right, but as soon as the line
+ * wrapped the items laid out as ragged columns instead of a sentence. */
+.state {
+  position: relative;
+  padding-inline-start: .95rem;
   font-size: .88rem;
+  line-height: 1.45;
   color: var(--ink-2);
   min-height: 1.4em;
   margin: 0;
@@ -598,10 +470,11 @@ html[data-theme="tlv"] .brand__mark {
 
 .state::before {
   content: "";
-  flex: none;
+  position: absolute;
+  inset-inline-start: 0;
+  top: .5em;
   width: 8px;
   height: 8px;
-  margin-top: .42em;
   border-radius: 50%;
   background: var(--muted-2);
 }
@@ -665,7 +538,7 @@ html[data-theme="tlv"] .brand__mark {
   cursor: pointer;
 }
 
-html[data-theme="tlv"] .loader__art { color: var(--accent); }
+.loader__art { color: var(--accent); }
 
 .loader__ink path {
   stroke-dasharray: 320;
@@ -1022,12 +895,6 @@ html[data-theme="tlv"] .loader__art { color: var(--accent); }
 .pin--available { background: var(--ok); }
 .pin--few { background: var(--warn); }
 .pin--full { background: var(--bad); }
-
-/* Dark theme inverts the tile pane; markers live in their own pane, so they
-   keep their true colours — but re-assert it in case a browser ever groups
-   the panes differently. */
-html[data-theme="dark"] .leaflet-marker-pane,
-html[data-theme="dark"] .leaflet-popup-pane { filter: none; }
 
 .dot {
   width: 11px;
