@@ -1,11 +1,18 @@
 # Panui TLV · פנוי
 
+Type a destination in Tel Aviv–Yafo and get the nearest Achuzot HaHof parking
+lots, ranked by walking distance, each with **what a resident actually pays**
+and whether it has space right now.
+
+**Live: [panui-tlv.pages.dev](https://panui-tlv.pages.dev)** · Hebrew, RTL,
+mobile-first · no accounts, no cookies, no tracking, no build step
+
+![Panui TLV: a search for שוק הכרמל, the eight nearest lots ranked by walking
+distance with resident prices and live occupancy, and all 88 lots on the
+map](docs/screenshot.jpg)
+
 *Panui* is Hebrew for **vacant** — the word on the green chip, and the only
 thing you actually want to know.
-
-Type a destination in Tel Aviv–Yafo, get the nearest Achuzot HaHof parking lots
-ranked by walking distance, each with **what a Tel Aviv resident actually pays**
-and the lot's **live occupancy**.
 
 Achuzot HaHof already publishes all of this, but only one lot at a time: you
 have to know which lot you want before you can look it up. Residents therefore
@@ -41,37 +48,6 @@ destination  ──▶  8 nearest lots  ──▶  36 ₪ → 9 ₪   ● פנו
   otherwise the map, which draws all 88, flatly contradicts the list.
 - **Navigate out** — Waze and Google Maps deep links, plus the official page.
 - **Shareable** — `?q=שוק+הכרמל` re-runs the search, so a link is a destination.
-- **Themes** — light, dark, and the municipality's own blue, picked from the
-  header and remembered. "Auto" follows the operating system.
-
-Hebrew, RTL, mobile-first. No tracking, no cookies, no accounts, no build step.
-
-## Telling the user what is happening
-
-Every wait says so in two places at once, driven by a single `setState` call so
-they can never disagree:
-
-| | |
-| --- | --- |
-| **The state line** | inside the search card, directly under the input — above the map on every screen size, so "did it work?" is never below the fold. A coloured dot and `data-state` of `busy`, `ok` or `error`. |
-| **The map loader** | line art of a Bauhaus block, the three Azrieli towers and a palm, drawn by animating `stroke-dashoffset`. Only for waits the user is actually waiting on: first load, a search, geolocation — never the background occupancy poll. |
-
-Failures name the next move and offer *נסו שוב*; the overlay can be dismissed,
-because a failed search should not cover a map that still works. **The drawing
-loops only while something is actually happening** — on a failure it draws once
-and holds, since a picture redrawing itself forever next to "we didn't find it"
-implies work that has stopped. The base state is *finished*, so
-`prefers-reduced-motion` leaves a complete picture rather than a blank box.
-Tapping it replays it, in whichever mode it is in.
-
-When there is a name and a logo, swap the `<g class="loader__ink">` in
-`index.html` for the logo's paths — the animation is attached to the group, so
-nothing else changes.
-
-The suggestion icons are the same hand: one `<symbol>` sprite at the top of
-`index.html`, 24×24, stroke-only, `currentColor`, no fills — so they take the
-active theme and sit beside the loader rather than against it. No emoji, no
-icon font, no extra request.
 
 ## Run it locally
 
@@ -87,6 +63,44 @@ the occupancy chips are hidden:
 ```powershell
 python -m http.server 8787 --directory public
 ```
+
+## How it is put together
+
+```
+public/
+  index.html        markup; Leaflet from CDN, pinned + SRI
+  styles.css        theme tokens at the top, no framework
+  app.js            the whole app: ranking, pricing, map, status, suggestions
+  data/lots.json    88 lots, generated — do not hand-edit
+  _headers          CSP and cache policy
+functions/api/
+  status.js         live occupancy for up to 20 lots, edge-cached 30s
+  suggest.js        Photon proxy for the type-ahead, edge-cached 7d
+  geocode.js        Nominatim proxy, bounded to Tel Aviv, edge-cached 24h
+scripts/
+  lib-parse.mjs     the parsers, shared and documented
+  build-data.mjs    regenerates lots.json
+  devserve.py       stands in for the three functions, locally
+wrangler.toml       Pages output dir and compatibility date
+```
+
+**All three functions are optional.** If you deploy `public/` to any static
+host with no functions at all, suggestions and search still work — the client
+tries `/api/suggest`, takes a 404 as "this host has no functions", and goes to
+Photon directly from then on — and only the occupancy chips disappear.
+Everything else works. This is tested, not hoped for.
+
+**Colour is only tokens.** `styles.css` opens with one `:root` block of custom
+properties — the Tel Aviv-Yafo municipal palette — and no component below it
+names a colour, so re-skinning the app is that one block. There is deliberately
+no theme switcher: the app wears the city's colours, which is also what makes
+it droppable into a municipal product.
+
+**Why a function for occupancy.** `ahuzot.co.il` sends no CORS headers, so a
+browser cannot read it. `status.js` fetches only the lots currently on screen
+(at most 20, which also keeps it under the free plan's 50-subrequest cap) and
+edge-caches each upstream page for 30s. See [Refresh the data](#refresh-the-data) for why
+those numbers are what they are.
 
 ## Deploy to Cloudflare Pages
 
@@ -147,61 +161,6 @@ public repo for crawlers to collect.
 > after `Success: Assets published!`, which leaves the static files updated
 > and the functions still on the previous version. A dashboard secret of that
 > name still overrides the constant, if a fork wants one.
-
-## What this costs
-
-Nothing, with a wide margin — but the margin is worth knowing, because the
-thing that would end it is a design change, not traffic.
-
-Static files on Pages are unlimited and free. Only the three functions draw
-on a budget, and only when someone is actually using the page:
-
-| What the visitor does | Function calls |
-| --- | --- |
-| Loads the page | **0** — HTML, CSS, JS and `lots.json` are static assets |
-| Types a destination | ~3–5 `/api/suggest`, debounced at 180 ms |
-| Picks a suggestion | **0** — the coordinates came with the suggestion |
-| Types an address and hits search | 1 `/api/geocode` |
-| Keeps the tab open | 1 `/api/status` per minute, plus retries for lots that did not answer |
-
-A three-minute visit is roughly ten calls. The Workers free plan allows
-**100,000 a day**, so the ceiling is on the order of **10,000 visits a day**
-— far more than a city parking page needs, and Cloudflare simply stops
-rather than billing you.
-
-Two other free-plan limits are already designed around, and are the ones to
-watch if you change things:
-
-- **50 subrequests per invocation.** `status.js` caps at 20 lot ids for this
-  reason. Raising `MAX_IDS` past 50 breaks it outright.
-- **500 builds a month.** Every push to `main` is a build, so this only
-  matters at more than ~16 pushes a day.
-
-The edge caches are not really about our bill. `/api/suggest` holds answers
-for a week and `/api/status` holds each lot's page for 30 seconds, which is
-what keeps our traffic to **Photon** and **ahuzot.co.il** modest — two free
-services that owe us nothing. That is the budget most worth protecting.
-
-### And if the limit is hit anyway
-
-Cloudflare stops running the functions and answers them with its own error
-page. It keeps serving the static files, which are free and unbudgeted — so
-the page still loads, still lists and prices all 88 lots, and still maps
-them. Each function then degrades on its own terms, and each is tested:
-
-| Function | What happens |
-| --- | --- |
-| `/api/suggest` | The client sees a non-JSON reply, concludes there is no working function, and calls Photon straight from the browser for the rest of the session — exactly what it did before this proxy existed. |
-| `/api/geocode` | Same idea: the client falls through to calling Nominatim directly. |
-| `/api/status` | Occupancy switches itself off and the chips disappear. There is no fallback and there cannot be one — `ahuzot.co.il` sends no CORS headers, which is the only reason this function exists. |
-
-The distinction the client draws is worth knowing if you touch it: a **502
-carrying JSON** is our own function reporting that *Photon* failed, so it
-falls back for that one query and keeps using the proxy afterwards. Only a
-reply that is not ours at all — a 404, or Cloudflare's HTML — makes it give
-up on the proxy for the session. Treating those the same would mean one
-upstream blip cost the edge cache for the whole visit, sending every later
-keystroke to the very service the cache exists to spare.
 
 ## Refresh the data
 
@@ -328,43 +287,32 @@ current:
 
 Polling suspends whenever the tab is hidden and catches up on return.
 
-## How it is put together
+## Telling the user what is happening
 
-```
-public/
-  index.html        markup; Leaflet from CDN, pinned + SRI
-  styles.css        theme tokens at the top, no framework
-  app.js            the whole app: ranking, pricing, map, status, suggestions
-  data/lots.json    88 lots, generated — do not hand-edit
-  _headers          CSP and cache policy
-functions/api/
-  status.js         live occupancy for up to 20 lots, edge-cached 30s
-  suggest.js        Photon proxy for the type-ahead, edge-cached 7d
-  geocode.js        Nominatim proxy, bounded to Tel Aviv, edge-cached 24h
-scripts/
-  lib-parse.mjs     the parsers, shared and documented
-  build-data.mjs    regenerates lots.json
-  devserve.py       stands in for the three functions, locally
-wrangler.toml       Pages output dir and compatibility date
-```
+Every wait says so in two places at once, driven by a single `setState` call so
+they can never disagree:
 
-**All three functions are optional.** If you deploy `public/` to any static
-host with no functions at all, suggestions and search still work — the client
-tries `/api/suggest`, takes a 404 as "this host has no functions", and goes to
-Photon directly from then on — and only the occupancy chips disappear.
-Everything else works. This is tested, not hoped for.
+| | |
+| --- | --- |
+| **The state line** | inside the search card, directly under the input — above the map on every screen size, so "did it work?" is never below the fold. A coloured dot and `data-state` of `busy`, `ok` or `error`. |
+| **The map loader** | line art of a Bauhaus block, the three Azrieli towers and a palm, drawn by animating `stroke-dashoffset`. Only for waits the user is actually waiting on: first load, a search, geolocation — never the background occupancy poll. |
 
-**Colour is only tokens.** `styles.css` opens with one `:root` block of custom
-properties — the Tel Aviv-Yafo municipal palette — and no component below it
-names a colour, so re-skinning the app is that one block. There is deliberately
-no theme switcher: the app wears the city's colours, which is also what makes
-it droppable into a municipal product.
+Failures name the next move and offer *נסו שוב*; the overlay can be dismissed,
+because a failed search should not cover a map that still works. **The drawing
+loops only while something is actually happening** — on a failure it draws once
+and holds, since a picture redrawing itself forever next to "we didn't find it"
+implies work that has stopped. The base state is *finished*, so
+`prefers-reduced-motion` leaves a complete picture rather than a blank box.
+Tapping it replays it, in whichever mode it is in.
 
-**Why a function for occupancy.** `ahuzot.co.il` sends no CORS headers, so a
-browser cannot read it. `status.js` fetches only the lots currently on screen
-(at most 20, which also keeps it under the free plan's 50-subrequest cap) and
-edge-caches each upstream page for 30s. See *Refresh the data* above for why
-those numbers are what they are.
+When there is a name and a logo, swap the `<g class="loader__ink">` in
+`index.html` for the logo's paths — the animation is attached to the group, so
+nothing else changes.
+
+The suggestion icons are the same hand: one `<symbol>` sprite at the top of
+`index.html`, 24×24, stroke-only, `currentColor`, no fills — so they take the
+active theme and sit beside the loader rather than against it. No emoji, no
+icon font, no extra request.
 
 ## How far is it, really
 
@@ -477,6 +425,61 @@ the municipal address service. The app links back to the official page for
 every lot and states, in the footer, that the binding tariff is the one
 signposted at the lot — matching Achuzot HaHof's own disclaimer.
 
+## What this costs
+
+Nothing, with a wide margin — but the margin is worth knowing, because the
+thing that would end it is a design change, not traffic.
+
+Static files on Pages are unlimited and free. Only the three functions draw
+on a budget, and only when someone is actually using the page:
+
+| What the visitor does | Function calls |
+| --- | --- |
+| Loads the page | **0** — HTML, CSS, JS and `lots.json` are static assets |
+| Types a destination | ~3–5 `/api/suggest`, debounced at 180 ms |
+| Picks a suggestion | **0** — the coordinates came with the suggestion |
+| Types an address and hits search | 1 `/api/geocode` |
+| Keeps the tab open | 1 `/api/status` per minute, plus retries for lots that did not answer |
+
+A three-minute visit is roughly ten calls. The Workers free plan allows
+**100,000 a day**, so the ceiling is on the order of **10,000 visits a day**
+— far more than a city parking page needs, and Cloudflare simply stops
+rather than billing you.
+
+Two other free-plan limits are already designed around, and are the ones to
+watch if you change things:
+
+- **50 subrequests per invocation.** `status.js` caps at 20 lot ids for this
+  reason. Raising `MAX_IDS` past 50 breaks it outright.
+- **500 builds a month.** Every push to `main` is a build, so this only
+  matters at more than ~16 pushes a day.
+
+The edge caches are not really about our bill. `/api/suggest` holds answers
+for a week and `/api/status` holds each lot's page for 30 seconds, which is
+what keeps our traffic to **Photon** and **ahuzot.co.il** modest — two free
+services that owe us nothing. That is the budget most worth protecting.
+
+### And if the limit is hit anyway
+
+Cloudflare stops running the functions and answers them with its own error
+page. It keeps serving the static files, which are free and unbudgeted — so
+the page still loads, still lists and prices all 88 lots, and still maps
+them. Each function then degrades on its own terms, and each is tested:
+
+| Function | What happens |
+| --- | --- |
+| `/api/suggest` | The client sees a non-JSON reply, concludes there is no working function, and calls Photon straight from the browser for the rest of the session — exactly what it did before this proxy existed. |
+| `/api/geocode` | Same idea: the client falls through to calling Nominatim directly. |
+| `/api/status` | Occupancy switches itself off and the chips disappear. There is no fallback and there cannot be one — `ahuzot.co.il` sends no CORS headers, which is the only reason this function exists. |
+
+The distinction the client draws is worth knowing if you touch it: a **502
+carrying JSON** is our own function reporting that *Photon* failed, so it
+falls back for that one query and keeps using the proxy afterwards. Only a
+reply that is not ours at all — a 404, or Cloudflare's HTML — makes it give
+up on the proxy for the session. Treating those the same would mean one
+upstream blip cost the edge cache for the whole visit, sending every later
+keystroke to the very service the cache exists to spare.
+
 ## Known limits
 
 - **Prices are parsed from prose.** The site writes tariffs as free text with
@@ -510,8 +513,7 @@ signposted at the lot — matching Achuzot HaHof's own disclaimer.
 It was built to be lifted. Four swaps, each isolated to one place:
 
 1. **Basemap** — one `L.tileLayer(...)` call in `app.js`. Point it at the city's
-   own tile service. (That also retires the dark-theme tile inversion, which is
-   a filter standing in for real dark cartography.)
+   own tile service.
 2. **Geocoder** — point `PHOTON` in `app.js` at a self-hosted Photon or the
    municipal address service, and replace the upstream block in
    `functions/api/geocode.js`. `suggestionFrom()` is the only place that reads
@@ -528,7 +530,7 @@ CORS-open and returns plain JSON for any client, native app included.
 
 ## Licence
 
-MIT. Add a `LICENSE` file with your name before publishing.
+[MIT](LICENSE).
 
 Not affiliated with or endorsed by Achuzot HaHof or the Tel Aviv–Yafo
 Municipality. Informational only.
