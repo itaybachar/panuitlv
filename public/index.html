@@ -9,6 +9,22 @@
 <meta property="og:title" content="Panui TLV — חניון פנוי ליד היעד שלך">
 <meta property="og:description" content="חניון קרוב ליעד, מחיר לתושב תל-אביב–יפו ותפוסה עכשווית.">
 <meta property="og:type" content="website">
+<!-- Link previews. og:image MUST be absolute: WhatsApp, LinkedIn, Slack and
+     the rest fetch it from their own servers, with no page to resolve a
+     relative path against, so a bare "og.jpg" simply yields no thumbnail.
+     Hardcoded to the pages.dev origin — if a custom domain is ever added,
+     these two URLs are the thing to change. The image is a real screenshot
+     at 1200×630, the size every scraper crops to; regenerate it by hand
+     rather than at build time, same reasoning as data/lots.json. -->
+<meta property="og:url" content="https://panui-tlv.pages.dev/">
+<meta property="og:site_name" content="Panui TLV">
+<meta property="og:locale" content="he_IL">
+<meta property="og:image" content="https://panui-tlv.pages.dev/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="צילום מסך של Panui TLV: מפת חניוני אחוזות החוף בתל-אביב–יפו, ולצידה החניון הקרוב ליעד עם מרחק ההליכה, המחיר לתושב והתפוסה העכשווית.">
+<meta name="twitter:card" content="summary_large_image">
 <!-- The mark: a map pin whose counter is a parking bay (⊓) rather than the
      usual dot. Says "here" and "parking" in one closed path; the bay is a
      real hole via fill-rule, so it shows whatever is behind it. -->

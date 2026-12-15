@@ -8,6 +8,9 @@
 /data/lots.json
   Cache-Control: public, max-age=600, stale-while-revalidate=86400
 
+/og.jpg
+  Cache-Control: public, max-age=86400
+
 /styles.css
   Cache-Control: public, max-age=3600
 
